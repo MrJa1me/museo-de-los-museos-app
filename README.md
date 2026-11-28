@@ -19,7 +19,7 @@ App Android (Kotlin + Jetpack Compose) que unifica el catálogo de cursos y prod
 
 ## 1. Nombre del proyecto
 
-**Museo de los Museos**: app móvil + microservicios `ms-museos`, `ms-pedidos` y `ms-productos`.
+**Museo de los Museos**: app móvil + microservicios `ms-usuarios`, `ms-museos`, `ms-pedidos` y `ms-productos`.
 
 ## 2. Integrantes
 
@@ -50,13 +50,34 @@ App Android (Kotlin + Jetpack Compose) que unifica el catálogo de cursos y prod
 
 | Microservicio    | Puerto | Base de datos                                                      | Qué gestiona                                           |
 | ---------------- | ------ | ------------------------------------------------------------------ | ------------------------------------------------------- |
+| `ms-usuarios`  | 8084   | H2 en archivo `data/usuarios` (o MySQL con el perfil `mysql`)  | Registro, login con BCrypt y emisión del token JWT     |
 | `ms-museos`    | 8081   | H2 en archivo `data/museos` (o MySQL con el perfil `mysql`)    | Fichas de museos virtuales y su aprobación             |
 | `ms-pedidos`   | 8082   | H2 en archivo `data/pedidos` (o MySQL con el perfil `mysql`)   | Solicitudes de compra, sus ítems y el flujo de estados |
 | `ms-productos` | 8083   | H2 en archivo `data/productos` (o MySQL con el perfil `mysql`) | Catálogo de cursos y productos, activación y stock    |
 
 Cada uno valida los datos que recibe (`@Valid`), aplica las reglas de negocio en su capa `service` y responde los errores en JSON con el código HTTP correcto (400, 404, 409). Todos cargan los mismos datos de prueba que la app la primera vez que arrancan.
 
+**Autenticación con JWT.** `ms-usuarios` guarda las contraseñas cifradas con BCrypt y, al iniciar sesión, entrega un token JWT firmado (dura 8 horas) con el id del usuario, su rol y su nombre. La app guarda el token en DataStore y un interceptor de OkHttp lo envía como `Authorization: Bearer <token>` a los microservicios propios (nunca a la API externa). Cada microservicio valida el token por su cuenta con la misma clave secreta (`jwt.secreto`, o la variable de entorno `JWT_SECRETO`) en su filtro `seguridad/JwtFiltro`:
+
+| Microservicio  | Sin token                                   | Permisos por rol (si no alcanza → 403)                                                              |
+| -------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `ms-museos`    | GET permitido; escribir → 401               | Crear, editar y subir imagen: Investigador. Aprobar: Administrador. Eliminar: Administrador o Investigador |
+| `ms-pedidos`   | Todo → 401                                  | Avanzar estado: Administrador. Cada Cliente ve y cancela solo sus solicitudes                       |
+| `ms-productos` | GET permitido; escribir → 401               | Revisar y descontar stock: cualquier usuario con sesión. Crear, editar, activar y eliminar: Administrador |
+
+**Imágenes en el backend.** Las imágenes de los museos las publica `ms-museos` (`http://<host>:8081/imagenes/museo_oro.jpg`) y la ficha guarda solo la ruta (`imagenes/museo_oro.jpg`). La app las descarga con Coil, que las deja en caché. Las fotos que elige el Investigador se suben con `multipart/form-data` y quedan en la carpeta `uploads/` del microservicio (JPG, PNG o WEBP, máximo 5 MB).
+
+### Microservicio `ms-usuarios` (`http://<host>:8084`)
+
+| Método | Endpoint              | Uso en la app                                                       | Respuesta       |
+| ------- | --------------------- | ------------------------------------------------------------------- | --------------- |
+| POST    | `/api/auth/registro` | Crear una cuenta de Cliente; devuelve el token y el usuario         | 201 / 400 / 409 |
+| POST    | `/api/auth/login`    | Iniciar sesión con correo, contraseña y perfil; devuelve el token   | 200 / 401       |
+| GET     | `/api/auth/yo`       | Datos del usuario dueño del token (`Authorization: Bearer ...`)     | 200 / 401       |
+
 ## 4. Endpoints utilizados
+
+Las escrituras (y todo `ms-pedidos`) exigen el encabezado `Authorization: Bearer <token>`; sin él responden **401**, y con un rol sin permiso, **403**.
 
 ### Microservicio `ms-museos` (`http://<host>:8081`)
 
@@ -68,6 +89,8 @@ Cada uno valida los datos que recibe (`@Valid`), aplica las reglas de negocio en
 | PUT     | `/api/museos/{id}`         | Investigador edita una ficha                                                                 | 200 / 400 / 404 |
 | PATCH   | `/api/museos/{id}/aprobar` | Administrador publica una ficha                                                              | 200 / 404       |
 | DELETE  | `/api/museos/{id}`         | Investigador o Administrador elimina una ficha                                               | 204 / 404       |
+| POST    | `/api/museos/{id}/imagen`  | Investigador sube la foto de la ficha (`multipart/form-data`, campo `archivo`)               | 200 / 400 / 404 |
+| GET     | `/imagenes/...`, `/uploads/...` | Imágenes de los museos (las descarga Coil)                                              | 200 / 404       |
 
 ### Microservicio `ms-pedidos` (`http://<host>:8082`)
 
@@ -80,7 +103,7 @@ Cada uno valida los datos que recibe (`@Valid`), aplica las reglas de negocio en
 | PATCH   | `/api/pedidos/{id}/estado` | Administrador avanza el estado (solo un paso a la vez)                                    | 200 / 409       |
 | DELETE  | `/api/pedidos/{id}`        | Cancelar una solicitud (no se permite si ya fue enviada)                                  | 204 / 409       |
 
-La documentación interactiva de cada microservicio está en **Swagger UI**: `http://localhost:8081/swagger-ui.html`, `http://localhost:8082/swagger-ui.html` y `http://localhost:8083/swagger-ui.html`.
+La documentación interactiva de cada microservicio está en **Swagger UI**: `http://localhost:8081/swagger-ui.html`, `http://localhost:8082/swagger-ui.html` y `http://localhost:8083/swagger-ui.html` y `http://localhost:8084/swagger-ui.html`.
 
 ### Microservicio `ms-productos` (`http://<host>:8083`)
 
@@ -114,7 +137,12 @@ Es pública y no necesita clave. Sus datos **no se guardan** en Room ni en los m
 
 ### 5.1 Levantar los microservicios
 
-En tres terminales, desde la raíz del repositorio:
+En cuatro terminales, desde la raíz del repositorio:
+
+```bash
+cd microservicios/ms-usuarios
+./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
+```
 
 ```bash
 cd microservicios/ms-museos
@@ -131,11 +159,11 @@ cd microservicios/ms-productos
 ./mvnw spring-boot:run
 ```
 
-Revisa que respondan: `http://localhost:8081/api/museos`, `http://localhost:8082/api/pedidos` y `http://localhost:8083/api/productos`.
-También se pueden abrir como proyectos Maven en IntelliJ y ejecutar `MsMuseosApplication` / `MsPedidosApplication` / `MsProductosApplication`.
+Revisa que respondan (`/api/pedidos` responde 401 sin token, lo que confirma que está encendido): `http://localhost:8081/api/museos`, `http://localhost:8082/api/pedidos` `http://localhost:8083/api/productos` y `http://localhost:8084/swagger-ui.html`.
+También se pueden abrir como proyectos Maven en IntelliJ y ejecutar `MsUsuariosApplication` / `MsMuseosApplication` / `MsPedidosApplication` / `MsProductosApplication`.
 
 **Con MySQL** (XAMPP, Laragon, etc.) en vez de H2: inicia MySQL y ejecuta
-`./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`. Las bases `museo_museos`, `museo_pedidos` y `museo_productos` se crean solas (usuario `root` sin contraseña; se cambia en `application-mysql.properties`).
+`./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`. Las bases `museo_usuarios`, `museo_museos`, `museo_pedidos` y `museo_productos` se crean solas (usuario `root` sin contraseña; se cambia en `application-mysql.properties`).
 
 ### 5.2 Ejecutar la app
 
@@ -154,6 +182,8 @@ El emulador llega al PC por la IP especial **`10.0.2.2`**, que es la que viene c
 4. Vuelve a ejecutar la app.
 
 ### 5.3 Usuarios de prueba (ficticios)
+
+Los crea `ms-usuarios` al arrancar (contraseñas guardadas con BCrypt).
 
 | Rol           | Correo                  | Contraseña |
 | ------------- | ----------------------- | ----------- |
@@ -197,7 +227,7 @@ apksigner: Verifies (APK Signature Scheme v2)
 
 ## 7. Pruebas unitarias
 
-### App móvil: 224 pruebas (JUnit 4 + MockK + kotlinx-coroutines-test)
+### App móvil: 228 pruebas (JUnit 4 + MockK + kotlinx-coroutines-test)
 
 ```bash
 ./gradlew testDebugUnitTest   # ejecuta las pruebas
@@ -217,16 +247,18 @@ El reporte queda en `app/build/reports/jacoco/coberturaLogica/html/index.html`.
 | ViewModels                     | `DetalleMuseo`, `Mapa`, `EscanerQr`, `Login`, `Registro`, `Perfil`, `Catalogo`, `Favoritos`, `ObrasArte`, `Historial`, `Carrito`, `Dashboard`, `Notificaciones`, `DetalleProducto`, `FormularioProducto`, `Bienvenida` | *Fakes* en memoria (`fakes/Fakes.kt`), por ejemplo `MuseosConFallo` y `ProductosConFallo`, que simulan un servidor caído o que rechaza |
 | Reglas de negocio              | `CalculadoraEnvioTest`, `LectorQrTest`, `Validadores*Test`, `IdsProductoTest`, `DisponibilidadStockTest`, ...                                                                                                                                | Nada: son funciones puras                                                                                                                       |
 
-### Microservicios: 73 pruebas (JUnit 5 + Mockito + MockMvc)
+### Microservicios: 80 pruebas (JUnit 5 + Mockito + MockMvc)
 
 ```bash
-cd microservicios/ms-museos && ./mvnw test     # 20 pruebas
+cd microservicios/ms-usuarios && ./mvnw test   # 2 pruebas
+cd microservicios/ms-museos && ./mvnw test     # 25 pruebas (incluye JwtFiltroTest)
 cd microservicios/ms-pedidos && ./mvnw test    # 24 pruebas
 cd microservicios/ms-productos && ./mvnw test  # 29 pruebas
 ```
 
 - `*ServiceTest`: reglas de negocio con el repositorio JPA simulado por Mockito.
 - `*ControllerTest` (`@WebMvcTest`): rutas, códigos HTTP y JSON con el servicio simulado.
+- `JwtFiltroTest`: peticiones sin token (401), con un rol sin permiso (403) y con el rol correcto.
 - `*ApplicationTests` (`@SpringBootTest`): levanta el microservicio completo con H2 en memoria y verifica los datos iniciales.
 
 ## 8. Arquitectura
@@ -261,6 +293,7 @@ controller  →  service  →  repository (Spring Data JPA)  →  base de datos 
    │              │
    dto (records con @Valid)      exception (GlobalExceptionHandler → JSON con 400/404/409)
    config (DatosIniciales: carga los datos de prueba)        model (@Entity)
+   seguridad (JwtFiltro: valida el token antes del controller; en ms-usuarios, JwtServicio lo genera)
 ```
 
 ### Tecnologías
