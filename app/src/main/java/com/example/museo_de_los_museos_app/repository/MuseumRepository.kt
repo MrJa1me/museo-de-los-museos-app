@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.io.File
 
 
 /**
@@ -32,6 +33,9 @@ interface MuseumRepository {
     suspend fun aprobar(id: String): Result<Museum>
 
     suspend fun eliminar(id: String): Result<Unit>
+
+    /** Sube la foto elegida en la galería; el servidor responde la ficha con su nueva ruta de imagen. */
+    suspend fun subirImagen(id: String, archivo: File): Result<Museum>
 }
 
 /** Implementación temporal en memoria, cargada con [SeedData]. No persiste al cerrar la app. */
@@ -57,6 +61,11 @@ class InMemoryMuseumRepository(inicial: List<Museum> = SeedData.museos) : Museum
 
     override suspend fun aprobar(id: String): Result<Museum> {
         _museos.update { lista -> lista.map { if (it.id == id) it.copy(publicado = true) else it } }
+        return obtenerPorId(id)?.let { Result.success(it) } ?: Result.failure(NoSuchElementException(id))
+    }
+
+    override suspend fun subirImagen(id: String, archivo: File): Result<Museum> {
+        _museos.update { lista -> lista.map { if (it.id == id) it.copy(imagen = "uploads/${archivo.name}") else it } }
         return obtenerPorId(id)?.let { Result.success(it) } ?: Result.failure(NoSuchElementException(id))
     }
 

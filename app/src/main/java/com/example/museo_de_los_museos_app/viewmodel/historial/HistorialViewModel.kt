@@ -39,6 +39,8 @@ class HistorialViewModel(
     private val filtro = MutableStateFlow<EstadoPedido?>(null)
 
     init {
+        // GET /api/pedidos exige token: al abrir el historial (ya con sesión) se trae la versión del servidor
+        viewModelScope.launch { pedidos.sincronizar() }
         viewModelScope.launch {
             combine(SessionManager.usuarioActual, pedidos.pedidos, filtro) { usuario, lista, estado ->
                 Triple(usuario, lista, estado)

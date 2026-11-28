@@ -11,7 +11,7 @@ data class Museum(
     val descripcion: String,
     val enlace: String,
     val proyecto: String = PROYECTO_POR_DEFECTO,
-    /** Nombre del archivo en res/drawable, sin extensión (ej. "museo_oro"). Vacío = imagen genérica. */
+    /** Ruta de la imagen en ms-museos (ej. "imagenes/museo_oro.jpg" o "uploads/m11_....jpg"). Vacío = imagen genérica. */
     val imagen: String = "",
     /** Las fichas nuevas quedan pendientes hasta que el Administrador las aprueba. */
     val publicado: Boolean = false

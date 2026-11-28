@@ -1,6 +1,7 @@
 package com.example.museo_de_los_museos_app.viewmodel.registro
 
 import com.example.museo_de_los_museos_app.domain.ErrorCuenta
+import com.example.museo_de_los_museos_app.fakes.FakeAuthRepository
 import com.example.museo_de_los_museos_app.fakes.FakePreferenciasRepository
 import com.example.museo_de_los_museos_app.fakes.FakeUserRepository
 import com.example.museo_de_los_museos_app.model.Rol
@@ -22,6 +23,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class RegistroViewModelTest {
 
+    private val auth = FakeAuthRepository()
     private val usuarios = FakeUserRepository()
     private val preferencias = FakePreferenciasRepository()
     private lateinit var viewModel: RegistroViewModel
@@ -29,7 +31,7 @@ class RegistroViewModelTest {
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = RegistroViewModel(usuarios, preferencias)
+        viewModel = RegistroViewModel(auth, usuarios, preferencias)
     }
 
     @After

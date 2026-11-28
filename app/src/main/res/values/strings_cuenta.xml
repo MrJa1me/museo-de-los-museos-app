@@ -10,6 +10,7 @@
     <string name="cuenta_error_no_coinciden">Las contraseñas no coinciden</string>
     <string name="cuenta_error_correo_en_uso">Este correo ya está registrado</string>
     <string name="cuenta_error_credenciales_incorrectas">Correo, contraseña o perfil incorrectos</string>
+    <string name="cuenta_error_sin_servidor">No hay conexión con el servidor de usuarios. Revisa que ms-usuarios esté encendido.</string>
 
     <!-- Campos comunes -->
     <string name="campo_nombre">Nombre</string>

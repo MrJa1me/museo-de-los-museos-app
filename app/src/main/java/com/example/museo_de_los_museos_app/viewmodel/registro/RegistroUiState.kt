@@ -23,5 +23,7 @@ data class RegistroUiState(
     /** Después del primer intento de envío, los campos se validan mientras el usuario escribe. */
     val intentoEnvio: Boolean = false,
     val cargando: Boolean = false,
-    val registroExitoso: Boolean = false
+    val registroExitoso: Boolean = false,
+    /** El servidor no respondió o rechazó el registro por un motivo que no es de un campo. */
+    val errorGeneral: ErrorCuenta? = null
 )

@@ -17,6 +17,7 @@ fun ErrorCuenta.mensaje(): Int = when (this) {
     ErrorCuenta.NO_COINCIDEN -> R.string.cuenta_error_no_coinciden
     ErrorCuenta.CORREO_EN_USO -> R.string.cuenta_error_correo_en_uso
     ErrorCuenta.CREDENCIALES_INCORRECTAS -> R.string.cuenta_error_credenciales_incorrectas
+    ErrorCuenta.SIN_SERVIDOR -> R.string.cuenta_error_sin_servidor
 }
 
 /** Uso en la UI:  mensajeError = estado.errores.correo.texto()  (null si no hay error). */

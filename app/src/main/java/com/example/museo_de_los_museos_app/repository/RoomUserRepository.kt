@@ -33,6 +33,11 @@ class RoomUserRepository(private val dao: UsuarioDao) : UserRepository {
         dao.insertar(usuario.aEntidad())
     }
 
+    override suspend fun guardarLocal(usuario: User) {
+        val anterior = dao.obtenerTodos().firstOrNull { it.id == usuario.id }?.aModelo()
+        dao.guardar(usuario.copy(avatarUri = anterior?.avatarUri ?: usuario.avatarUri).aEntidad())
+    }
+
     override suspend fun actualizar(usuario: User) {
         dao.actualizar(usuario.aEntidad())
     }

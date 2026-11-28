@@ -1,14 +1,15 @@
 package com.example.museo_de_los_museos_app.ui.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Museum
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
@@ -17,24 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.museo_de_los_museos_app.ui.utils.idImagenMuseo
-import android.graphics.Bitmap
-import android.net.Uri
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.graphics.asImageBitmap
-import com.example.museo_de_los_museos_app.ui.utils.cargarImagenReducida
-import com.example.museo_de_los_museos_app.ui.utils.esImagenDeArchivo
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import coil3.compose.SubcomposeAsyncImage
+import com.example.museo_de_los_museos_app.ui.utils.urlImagenMuseo
 
-/** Imagen del museo desde res/drawable. */
+/** Imagen del museo descargada de ms-museos con Coil (con caché: después de la primera vez se ve sin internet). */
 @Composable
 private fun ImagenMuseoBase(
     imagen: String,
@@ -43,58 +32,52 @@ private fun ImagenMuseoBase(
     contentScale: ContentScale,
     tamanoIcono: Dp
 ) {
-    val context = LocalContext.current
-    val idRecurso = remember(imagen) { if (esImagenDeArchivo(imagen)) 0 else context.idImagenMuseo(imagen) }
-    // Foto subida: se lee reducida y fuera del hilo principal
-    var foto by remember(imagen) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(imagen) {
-        if (esImagenDeArchivo(imagen)) {
-            foto = withContext(Dispatchers.IO) {
-                context.cargarImagenReducida(Uri.parse(imagen), ladoMaximo = 1024)
-            }
-        }
+    val url = remember(imagen) { urlImagenMuseo(imagen) }
+    if (url == null) {
+        SinImagen(descripcion, modifier, tamanoIcono)
+        return
     }
-    val bitmap = foto
-    when {
-        idRecurso != 0 -> Image(
-            painter = painterResource(idRecurso),
+    SubcomposeAsyncImage(
+        model = url,
+        contentDescription = descripcion,
+        contentScale = contentScale,
+        modifier = modifier,
+        loading = {
+            Box(Modifier.background(MaterialTheme.colorScheme.surfaceVariant), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(modifier = Modifier.size(tamanoIcono / 2), strokeWidth = 2.dp)
+            }
+        },
+        error = { SinImagen(descripcion, Modifier.fillMaxSize(), tamanoIcono) }
+    )
+}
+
+/** Recuadro con el ícono de museo cuando no hay imagen o no se pudo descargar. */
+@Composable
+private fun SinImagen(descripcion: String, modifier: Modifier, tamanoIcono: Dp) {
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Filled.Museum,
             contentDescription = descripcion,
-            contentScale = contentScale,
-            modifier = modifier
+            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+            modifier = Modifier.size(tamanoIcono)
         )
-        bitmap != null -> Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = descripcion,
-            contentScale = contentScale,
-            modifier = modifier
-        )
-        else -> Box(
-            modifier = modifier.background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Museum,
-                contentDescription = descripcion,
-                tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.size(tamanoIcono)
-            )
-        }
     }
 }
 
-
+/** Imagen ancha del encabezado del detalle (alto fijo para que no salte mientras se descarga). */
 @Composable
 fun ImagenMuseoEncabezado(imagen: String, descripcion: String, modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val existe = remember(imagen) { esImagenDeArchivo(imagen) || context.idImagenMuseo(imagen) != 0 }
     ImagenMuseoBase(
         imagen = imagen,
         descripcion = descripcion,
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (existe) Modifier else Modifier.height(180.dp)),
-        contentScale = ContentScale.FillWidth,
+            .height(200.dp)
+            .clip(RoundedCornerShape(16.dp)),
+        contentScale = ContentScale.Crop,
         tamanoIcono = 64.dp
     )
 }

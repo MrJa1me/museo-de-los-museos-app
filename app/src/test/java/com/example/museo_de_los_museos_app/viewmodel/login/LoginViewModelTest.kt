@@ -1,6 +1,7 @@
 package com.example.museo_de_los_museos_app.viewmodel.login
 
 import com.example.museo_de_los_museos_app.domain.ErrorCuenta
+import com.example.museo_de_los_museos_app.fakes.FakeAuthRepository
 import com.example.museo_de_los_museos_app.fakes.FakeUserRepository
 import com.example.museo_de_los_museos_app.model.Rol
 import com.example.museo_de_los_museos_app.repository.SessionManager
@@ -22,12 +23,14 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class LoginViewModelTest {
 
+    private val auth = FakeAuthRepository()
+    private val usuarios = FakeUserRepository()
     private lateinit var viewModel: LoginViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = LoginViewModel(FakeUserRepository())
+        viewModel = LoginViewModel(auth, usuarios)
     }
 
     @After
@@ -88,5 +91,25 @@ class LoginViewModelTest {
         viewModel.ingresar()
         advanceUntilIdle()
         assertEquals(ErrorCuenta.CREDENCIALES_INCORRECTAS, viewModel.estado.value.errorGeneral)
+    }
+
+    @Test
+    fun loginCorrecto_guardaElTokenYElUsuarioEnElTelefono() = runTest {
+        viewModel.onRolChange(Rol.CLIENTE)
+        viewModel.usarCredencialesDemo()
+        viewModel.ingresar()
+        advanceUntilIdle()
+
+        assertEquals("token-de-prueba-u03", SessionManager.token)
+        assertTrue(usuarios.usuarios.any { it.id == "u03" && it.contrasena.isEmpty() })
+    }
+
+    @Test
+    fun sinServidorDeUsuarios_muestraElAviso() = runTest {
+        auth.sinServidor = true
+        viewModel.usarCredencialesDemo()
+        viewModel.ingresar()
+        advanceUntilIdle()
+        assertEquals(ErrorCuenta.SIN_SERVIDOR, viewModel.estado.value.errorGeneral)
     }
 }

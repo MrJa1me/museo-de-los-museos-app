@@ -28,7 +28,13 @@ object SessionManager {
     val userId: String? get() = _usuarioActual.value?.id
     val rol: Rol? get() = _usuarioActual.value?.rol
 
+    /** Token JWT de la sesión: ClienteHttp lo agrega a cada petición a los microservicios. */
+    @Volatile
+    var token: String? = null
+        private set
+
     private val claveSesion = stringPreferencesKey("sesion_user_id")
+    private val claveToken = stringPreferencesKey("sesion_token")
     private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var contexto: Context? = null
 
@@ -40,19 +46,23 @@ object SessionManager {
     fun restaurar() {
         val ctx = contexto ?: return
         alcance.launch {
-            val id = ctx.dataStore.data.first()[claveSesion] ?: return@launch
+            val preferencias = ctx.dataStore.data.first()
+            val id = preferencias[claveSesion] ?: return@launch
+            token = preferencias[claveToken]
             _usuarioActual.value = Repositorios.usuarios.obtenerTodos().firstOrNull { it.id == id }
         }
     }
 
-    fun iniciarSesion(usuario: User) {
+    fun iniciarSesion(usuario: User, tokenNuevo: String? = null) {
+        token = tokenNuevo
         _usuarioActual.value = usuario
-        guardarId(usuario.id)
+        guardar(usuario.id, tokenNuevo)
     }
 
     fun cerrarSesion() {
+        token = null
         _usuarioActual.value = null
-        guardarId(null)
+        guardar(null, null)
     }
 
     /** Actualiza en memoria el usuario activo (por ejemplo tras editar el perfil). */
@@ -60,11 +70,12 @@ object SessionManager {
         if (_usuarioActual.value?.id == usuario.id) _usuarioActual.value = usuario
     }
 
-    private fun guardarId(id: String?) {
+    private fun guardar(id: String?, tokenNuevo: String?) {
         val ctx = contexto ?: return
         alcance.launch {
             ctx.dataStore.edit { preferencias ->
                 if (id == null) preferencias.remove(claveSesion) else preferencias[claveSesion] = id
+                if (tokenNuevo == null) preferencias.remove(claveToken) else preferencias[claveToken] = tokenNuevo
             }
         }
     }
