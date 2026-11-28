@@ -6,6 +6,7 @@ import com.museo.pedidos.model.Pedido;
 import com.museo.pedidos.service.PedidoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -25,6 +26,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// addFilters = false: estas pruebas revisan el controlador; el filtro JWT se prueba aparte
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(PedidoController.class)
 class PedidoControllerTest {
 
@@ -50,7 +53,7 @@ class PedidoControllerTest {
     @Test
     void listar_porUsuario_devuelve200() throws Exception {
         when(servicio.listar("u03", null)).thenReturn(List.of(pedido("sol_101", EstadoPedido.PENDIENTE)));
-        mvc.perform(get("/api/pedidos").param("userId", "u03"))
+        mvc.perform(get("/api/pedidos").param("userId", "u03").requestAttr("rol", "CLIENTE").requestAttr("userId", "u03"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].id").value("sol_101"))
                 .andExpect(jsonPath("$[0].estado").value("PENDIENTE"));
@@ -103,12 +106,12 @@ class PedidoControllerTest {
 
     @Test
     void eliminar_devuelve204() throws Exception {
-        mvc.perform(delete("/api/pedidos/sol_9")).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/pedidos/sol_9").requestAttr("rol", "ADMINISTRADOR")).andExpect(status().isNoContent());
     }
 
     @Test
     void eliminar_enviado_devuelve409() throws Exception {
         doThrow(new ConflictoException("No se puede cancelar")).when(servicio).eliminar("sol_8");
-        mvc.perform(delete("/api/pedidos/sol_8")).andExpect(status().isConflict());
+        mvc.perform(delete("/api/pedidos/sol_8").requestAttr("rol", "ADMINISTRADOR")).andExpect(status().isConflict());
     }
 }

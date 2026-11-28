@@ -3,11 +3,13 @@ package com.museo.pedidos.controller;
 import com.museo.pedidos.dto.ActualizarDestinoRequest;
 import com.museo.pedidos.dto.CambioEstadoRequest;
 import com.museo.pedidos.dto.PedidoRequest;
+import com.museo.pedidos.exception.AccesoDenegadoException;
 import com.museo.pedidos.model.EstadoPedido;
 import com.museo.pedidos.model.Pedido;
 import com.museo.pedidos.service.PedidoService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +41,12 @@ public class PedidoController {
     @GetMapping
     @Operation(summary = "Lista pedidos. ?userId=u03 los de un cliente, ?estado=PENDIENTE por estado")
     public List<Pedido> listar(@RequestParam(required = false) String userId,
-                               @RequestParam(required = false) EstadoPedido estado) {
+                               @RequestParam(required = false) EstadoPedido estado,
+                               HttpServletRequest peticion) {
+        // Un Cliente o Investigador solo ve sus solicitudes, aunque pida el userId de otro
+        if (!esAdministrador(peticion)) {
+            userId = (String) peticion.getAttribute("userId");
+        }
         return servicio.listar(userId, estado);
     }
 
@@ -69,8 +76,20 @@ public class PedidoController {
 
     @DeleteMapping("/{id}")
     @Operation(summary = "Cancela (elimina) un pedido que aún no fue enviado")
-    public ResponseEntity<Void> eliminar(@PathVariable String id) {
+    public ResponseEntity<Void> eliminar(@PathVariable String id, HttpServletRequest peticion) {
+        // Solo el dueño de la solicitud o el Administrador pueden cancelarla
+        if (!esAdministrador(peticion)) {
+            Pedido pedido = servicio.obtener(id);
+            if (!pedido.getUserId().equals(peticion.getAttribute("userId"))) {
+                throw new AccesoDenegadoException("Solo puedes cancelar tus propias solicitudes");
+            }
+        }
         servicio.eliminar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    /** El filtro JWT dejó el rol del token en la petición. */
+    private static boolean esAdministrador(HttpServletRequest peticion) {
+        return "ADMINISTRADOR".equals(peticion.getAttribute("rol"));
     }
 }

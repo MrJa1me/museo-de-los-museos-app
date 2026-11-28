@@ -25,6 +25,11 @@ public class GlobalExceptionHandler {
         return respuesta(HttpStatus.CONFLICT, e.getMessage(), null);
     }
 
+    @ExceptionHandler(AccesoDenegadoException.class)
+    public ResponseEntity<Map<String, Object>> accesoDenegado(AccesoDenegadoException e) {
+        return respuesta(HttpStatus.FORBIDDEN, e.getMessage(), null);
+    }
+
     /** Errores de @Valid: devuelve qué campo falló y por qué. */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> validacion(MethodArgumentNotValidException e) {
