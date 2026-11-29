@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.File
 import android.net.Uri
 
 /**
@@ -163,6 +164,8 @@ class DetalleMuseoViewModel(
             _uiState.update { it.copy(guardando = true, errorRemoto = null) }
 
             val formulario = actual.formulario
+            // Foto recién elegida en la galería (file:...): se sube DESPUÉS de guardar la ficha, cuando ya tiene id
+            val fotoNueva = formulario.imagen.takeIf { it.startsWith("file:") }
             val datos = Museum(
                 id = actual.museo?.id.orEmpty(),
                 nombre = formulario.nombre.trim(),
@@ -173,16 +176,25 @@ class DetalleMuseoViewModel(
                 clasificacion = formulario.clasificacion,
                 descripcion = formulario.descripcion.trim(),
                 enlace = formulario.enlace.trim(),
-                imagen = formulario.imagen
+                // Al servidor nunca se manda una ruta del teléfono: se deja la imagen que ya tenía
+                imagen = if (fotoNueva != null) actual.museo?.imagen.orEmpty() else formulario.imagen
             )
             // Ficha nueva: POST (el servidor asigna el id y la deja pendiente).
             // Edición: PUT conservando el proyecto y el estado de publicación.
             val existente = actual.museo
-            val resultado = if (existente == null) {
+            val guardado = if (existente == null) {
                 museos.crear(datos)
             } else {
                 museos.actualizar(datos.copy(proyecto = existente.proyecto, publicado = existente.publicado))
             }
+            // POST /api/museos/{id}/imagen solo si se eligió una foto nueva
+            val resultado = guardado.fold(
+                onSuccess = { museo ->
+                    if (fotoNueva == null) Result.success(museo)
+                    else museos.subirImagen(museo.id, File(fotoNueva.removePrefix("file://")))
+                },
+                onFailure = { Result.failure(it) }
+            )
 
             resultado
                 .onSuccess {

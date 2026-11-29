@@ -1,13 +1,12 @@
 package com.example.museo_de_los_museos_app.ui.utils
 
-import android.annotation.SuppressLint
 import android.content.Context
+import com.example.museo_de_los_museos_app.BuildConfig
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
-import androidx.annotation.DrawableRes
 import androidx.core.content.FileProvider
 import java.io.File
 
@@ -73,18 +72,15 @@ private fun Context.girarSegunExif(uri: Uri, imagen: Bitmap): Bitmap {
     return Bitmap.createBitmap(imagen, 0, 0, imagen.width, imagen.height, matriz, true)
 }
 /**
- * Id del recurso res/drawable con ese nombre (ej. "museo_oro"), o 0 si no existe.
- * Acepta el nombre con o sin extensión: "museo_oro.jpg" también sirve.
- * Se usa getIdentifier porque el nombre viene de la base de datos y no se conoce al compilar.
+ * URL completa de la imagen de un museo, o null si no tiene.
+ *  - "imagenes/museo_oro.jpg" o "uploads/m11_....jpg" → se piden a ms-museos (http://10.0.2.2:8081/...)
+ *  - "file:..." → foto recién elegida en la galería que todavía no se sube (vista previa del formulario)
  */
-@SuppressLint("DiscouragedApi")
-@DrawableRes
-fun Context.idImagenMuseo(nombre: String): Int {
-    val limpio = nombre.trim().substringBeforeLast('.')
-    if (limpio.isEmpty()) return 0
-    return resources.getIdentifier(limpio, "drawable", packageName)
+fun urlImagenMuseo(imagen: String): String? = when {
+    imagen.isBlank() -> null
+    imagen.startsWith("http") || esImagenDeArchivo(imagen) -> imagen
+    else -> BuildConfig.URL_MS_MUSEOS + imagen.removePrefix("/")
 }
-
 
 fun esImagenDeArchivo(valor: String): Boolean =
     valor.startsWith("file:") || valor.startsWith("content:")

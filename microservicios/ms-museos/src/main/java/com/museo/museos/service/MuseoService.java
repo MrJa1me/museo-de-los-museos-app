@@ -65,6 +65,14 @@ public class MuseoService {
         return repositorio.save(museo);
     }
 
+    /** Guarda la ruta de la imagen subida (por ejemplo "uploads/m11_1732800000000.jpg"). */
+    @Transactional
+    public Museo cambiarImagen(String id, String ruta) {
+        Museo museo = obtener(id);
+        museo.setImagen(ruta);
+        return repositorio.save(museo);
+    }
+
     @Transactional
     public void eliminar(String id) {
         if (!repositorio.existsById(id)) {

@@ -21,7 +21,11 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.asRequestBody
 import retrofit2.HttpException
+import java.io.File
 
 /**
  * Fichas de museos con persistencia remota (microservicio ms-museos) y copia local (Room).
@@ -72,6 +76,12 @@ class MuseumRepositoryRemoto(
 
     override suspend fun aprobar(id: String): Result<Museum> =
         guardarRespuesta(llamar { api.aprobar(id) })
+
+    override suspend fun subirImagen(id: String, archivo: File): Result<Museum> {
+        val cuerpo = archivo.asRequestBody("image/jpeg".toMediaType())
+        val parte = MultipartBody.Part.createFormData("archivo", archivo.name, cuerpo)
+        return guardarRespuesta(llamar { api.subirImagen(id, parte) })
+    }
 
     override suspend fun eliminar(id: String): Result<Unit> = registrar(
         llamar {

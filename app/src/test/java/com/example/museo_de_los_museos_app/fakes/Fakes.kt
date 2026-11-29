@@ -13,6 +13,9 @@ import com.example.museo_de_los_museos_app.remote.ErrorRemoto
 import com.example.museo_de_los_museos_app.remote.TipoErrorRemoto
 import com.example.museo_de_los_museos_app.repository.EstadoConexion
 import com.example.museo_de_los_museos_app.repository.FavoriteRepository
+import com.example.museo_de_los_museos_app.repository.Sesion
+import com.example.museo_de_los_museos_app.repository.AuthRepository
+import com.example.museo_de_los_museos_app.model.Rol
 import com.example.museo_de_los_museos_app.repository.InMemoryMuseumRepository
 import com.example.museo_de_los_museos_app.repository.InMemoryOrderRepository
 import com.example.museo_de_los_museos_app.repository.InMemoryProductRepository
@@ -43,6 +46,35 @@ class FakeUserRepository(inicial: List<User> = SeedData.usuarios) : UserReposito
     override suspend fun registrar(usuario: User) { usuarios += usuario }
     override suspend fun actualizar(usuario: User) {
         usuarios.replaceAll { if (it.id == usuario.id) usuario else it }
+    }
+    override suspend fun guardarLocal(usuario: User) {
+        usuarios.removeAll { it.id == usuario.id }
+        usuarios += usuario
+    }
+}
+
+/**
+ * Simula ms-usuarios: revisa correo, contraseña y rol contra los usuarios de prueba y entrega un token falso.
+ * [sinServidor] = true simula que el microservicio está apagado.
+ */
+class FakeAuthRepository(var sinServidor: Boolean = false) : AuthRepository {
+    private val cuentas = SeedData.usuarios.toMutableList()
+
+    override suspend fun login(correo: String, contrasena: String, rol: Rol): Result<Sesion> {
+        if (sinServidor) return Result.failure(ErrorRemoto(TipoErrorRemoto.SIN_CONEXION))
+        val usuario = cuentas.firstOrNull { it.correo.equals(correo.trim(), true) && it.contrasena == contrasena && it.rol == rol }
+            ?: return Result.failure(ErrorRemoto(TipoErrorRemoto.RECHAZADO, "Correo, contraseña o perfil incorrectos", 401))
+        return Result.success(Sesion(usuario.copy(contrasena = ""), "token-de-prueba-${usuario.id}"))
+    }
+
+    override suspend fun registrar(nombre: String, correo: String, contrasena: String): Result<Sesion> {
+        if (sinServidor) return Result.failure(ErrorRemoto(TipoErrorRemoto.SIN_CONEXION))
+        if (cuentas.any { it.correo.equals(correo.trim(), true) }) {
+            return Result.failure(ErrorRemoto(TipoErrorRemoto.RECHAZADO, "El correo ya está registrado", 409))
+        }
+        val nuevo = User("u${cuentas.size + 1}", nombre.trim(), correo.trim().lowercase(), contrasena, Rol.CLIENTE)
+        cuentas += nuevo
+        return Result.success(Sesion(nuevo.copy(contrasena = ""), "token-de-prueba-${nuevo.id}"))
     }
 }
 

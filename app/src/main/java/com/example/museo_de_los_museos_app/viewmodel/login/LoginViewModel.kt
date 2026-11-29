@@ -5,12 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.museo_de_los_museos_app.domain.ErrorCuenta
 import com.example.museo_de_los_museos_app.domain.ValidadoresCuenta
 import com.example.museo_de_los_museos_app.model.Rol
+import com.example.museo_de_los_museos_app.remote.aErrorRemoto
+import com.example.museo_de_los_museos_app.repository.AuthRepository
 import com.example.museo_de_los_museos_app.repository.Repositorios
 import com.example.museo_de_los_museos_app.repository.SeedData
 import com.example.museo_de_los_museos_app.repository.SessionManager
 import com.example.museo_de_los_museos_app.repository.UserRepository
 import com.example.museo_de_los_museos_app.repository.usuarios
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,7 @@ import kotlinx.coroutines.launch
 
 /** Toda la validación y la autenticación del login viven aquí, nunca en el Composable. */
 class LoginViewModel(
+    private val auth: AuthRepository = Repositorios.auth,
     private val usuarios: UserRepository = Repositorios.usuarios
 ) : ViewModel() {
 
@@ -65,20 +67,19 @@ class LoginViewModel(
 
         viewModelScope.launch {
             _estado.update { it.copy(cargando = true) }
-            delay(600) // carga simulada (patrón de la Guía 12)
 
-            val usuario = usuarios.buscarPorCorreo(actual.correo)
-            val credencialesValidas = usuario != null &&
-                usuario.contrasena == actual.contrasena &&
-                usuario.rol == actual.rol
-
-            if (usuario == null || !credencialesValidas) {
-                _estado.update { it.copy(cargando = false, errorGeneral = ErrorCuenta.CREDENCIALES_INCORRECTAS) }
-                return@launch
-            }
-
-            SessionManager.iniciarSesion(usuario)
-            _estado.update { it.copy(cargando = false, loginExitoso = true) }
+            // POST /api/auth/login: ms-usuarios revisa la contraseña (BCrypt) y devuelve el token JWT
+            auth.login(actual.correo, actual.contrasena, actual.rol)
+                .onSuccess { sesion ->
+                    usuarios.guardarLocal(sesion.usuario)
+                    SessionManager.iniciarSesion(sesion.usuario, sesion.token)
+                    _estado.update { it.copy(cargando = false, loginExitoso = true) }
+                }
+                .onFailure { error ->
+                    val remoto = error.aErrorRemoto()
+                    val motivo = if (remoto.codigo == 401) ErrorCuenta.CREDENCIALES_INCORRECTAS else ErrorCuenta.SIN_SERVIDOR
+                    _estado.update { it.copy(cargando = false, errorGeneral = motivo) }
+                }
         }
     }
 }

@@ -116,6 +116,10 @@ fun RegistroScreen(
             Switch(checked = estado.recibirNotificaciones, onCheckedChange = viewModel::onNotificacionesChange)
         }
 
+        AnimatedVisibility(visible = estado.errorGeneral != null) {
+            BannerMensaje(texto = estado.errorGeneral.texto().orEmpty(), esError = true)
+        }
+
         AnimatedVisibility(visible = estado.registroExitoso) {
             BannerMensaje(
                 texto = stringResource(R.string.registro_exitoso),

@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Upsert
 
 
 @Dao
@@ -25,4 +26,8 @@ interface UsuarioDao {
 
     @Update
     suspend fun actualizar(usuario: UsuarioEntity)
+
+    /** Crea o actualiza: guarda en el teléfono al usuario que inició sesión en ms-usuarios. */
+    @Upsert
+    suspend fun guardar(usuario: UsuarioEntity)
 }

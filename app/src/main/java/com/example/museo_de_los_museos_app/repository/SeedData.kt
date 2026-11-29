@@ -30,7 +30,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.COMUNIDAD,
             descripcion = "Recorrido digital por las tradiciones y oficios de comunidades mexicanas. Reúne relatos, música y artesanía contados por sus propias voces.",
             enlace = BASE_ENLACE + "m01",
-            imagen = "museo_culturas_vivas", publicado = true
+            imagen = "imagenes/museo_culturas_vivas.jpg", publicado = true
         ),
         Museum(
             id = "m02", nombre = "Museo Virtual del Oro Digital",
@@ -39,7 +39,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.HISTORIA,
             descripcion = "Exposición en línea sobre la orfebrería precolombina. Permite explorar piezas en detalle y conocer su contexto histórico.",
             enlace = BASE_ENLACE + "m02",
-            imagen = "museo_oro", publicado = true
+            imagen = "imagenes/museo_oro.jpg", publicado = true
         ),
         Museum(
             id = "m03", nombre = "Museo Virtual de los Andes",
@@ -48,7 +48,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.HISTORIA,
             descripcion = "Viaje virtual por las culturas andinas, sus caminos y su textilería. Incluye mapas interactivos y recorridos guiados.",
             enlace = BASE_ENLACE + "m03",
-            imagen = "museo_de_los_andes", publicado = true
+            imagen = "imagenes/museo_de_los_andes.jpg", publicado = true
         ),
         Museum(
             id = "m04", nombre = "Museo Virtual de la Memoria Sur",
@@ -57,7 +57,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.COMUNIDAD,
             descripcion = "Archivo participativo de testimonios y objetos cotidianos del cono sur. Cada persona puede aportar su propia historia.",
             enlace = BASE_ENLACE + "m04",
-            imagen = "museo_de_la_memoria", publicado = true
+            imagen = "imagenes/museo_de_la_memoria.jpg", publicado = true
         ),
         Museum(
             id = "m05", nombre = "Museo Virtual del Río de la Plata",
@@ -66,7 +66,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.ARTE,
             descripcion = "Galería digital de arte rioplatense contemporáneo. Presenta obras en alta resolución y entrevistas con artistas.",
             enlace = BASE_ENLACE + "m05",
-            imagen = "museo_rio_de_la_plata", publicado = true
+            imagen = "imagenes/museo_rio_de_la_plata.jpg", publicado = true
         ),
         Museum(
             id = "m06", nombre = "Museo Virtual de la Selva Urbana",
@@ -75,7 +75,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.CIENCIA,
             descripcion = "Muestra interactiva sobre biodiversidad y vida silvestre dentro de la ciudad. Invita a registrar especies observadas.",
             enlace = BASE_ENLACE + "m06",
-            imagen = "museo_de_la_selva_urbana", publicado = true
+            imagen = "imagenes/museo_de_la_selva_urbana.jpg", publicado = true
         ),
         Museum(
             id = "m07", nombre = "Museo Virtual del Candombe",
@@ -84,7 +84,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.ARTE,
             descripcion = "Recorrido sonoro y visual por la música y la danza del candombe. Incluye grabaciones y trajes tradicionales.",
             enlace = BASE_ENLACE + "m07",
-            imagen = "museo_del_candombe", publicado = true
+            imagen = "imagenes/museo_del_candombe.jpg", publicado = true
         ),
         Museum(
             id = "m08", nombre = "Museo Virtual de la Mitad del Mundo",
@@ -93,7 +93,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.CIENCIA,
             descripcion = "Espacio de divulgación sobre geografía, astronomía y la línea ecuatorial. Ofrece experimentos virtuales para todas las edades.",
             enlace = BASE_ENLACE + "m08",
-            imagen = "museo_mitad_del_mundo", publicado = true
+            imagen = "imagenes/museo_mitad_del_mundo.jpg", publicado = true
         ),
         Museum(
             id = "m09", nombre = "Museo Virtual de las Rutas Atlánticas",
@@ -102,7 +102,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.HISTORIA,
             descripcion = "Historia de los intercambios culturales a través del Atlántico. Reconstruye rutas, puertos y mercancías en mapas animados.",
             enlace = BASE_ENLACE + "m09",
-            imagen = "museo_rutas_atlanticas", publicado = true
+            imagen = "imagenes/museo_rutas_atlanticas.jpg", publicado = true
         ),
         Museum(
             id = "m10", nombre = "Museo Virtual de la Navegación",
@@ -111,7 +111,7 @@ object SeedData {
             clasificacion = ClasificacionMuseo.HISTORIA,
             descripcion = "Colección digital de instrumentos y cartas náuticas de la era de los descubrimientos. Permite recorrer cada pieza en 3D.",
             enlace = BASE_ENLACE + "m10",
-            imagen = "museo_de_la_navegacion", publicado = true
+            imagen = "imagenes/museo_de_la_navegacion.jpg", publicado = true
         )
     )
 

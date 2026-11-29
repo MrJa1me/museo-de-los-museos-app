@@ -5,14 +5,13 @@ import androidx.lifecycle.viewModelScope
 import com.example.museo_de_los_museos_app.domain.ErrorCuenta
 import com.example.museo_de_los_museos_app.domain.ValidadoresCuenta
 import com.example.museo_de_los_museos_app.model.Preferencias
-import com.example.museo_de_los_museos_app.model.Rol
-import com.example.museo_de_los_museos_app.model.User
 import com.example.museo_de_los_museos_app.repository.PreferenciasRepository
+import com.example.museo_de_los_museos_app.remote.aErrorRemoto
+import com.example.museo_de_los_museos_app.repository.AuthRepository
 import com.example.museo_de_los_museos_app.repository.Repositorios
 import com.example.museo_de_los_museos_app.repository.UserRepository
 import com.example.museo_de_los_museos_app.repository.preferencias
 import com.example.museo_de_los_museos_app.repository.usuarios
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +20,7 @@ import kotlinx.coroutines.launch
 
 /** Toda la validación del registro vive aquí (y en ValidadoresCuenta), nunca en el Composable. */
 class RegistroViewModel(
+    private val auth: AuthRepository = Repositorios.auth,
     private val usuarios: UserRepository = Repositorios.usuarios,
     private val repoPreferencias: PreferenciasRepository = Repositorios.preferencias
 ) : ViewModel() {
@@ -57,30 +57,27 @@ class RegistroViewModel(
         if (errores.hayErrores) return
 
         viewModelScope.launch {
-            _estado.update { it.copy(cargando = true) }
-            delay(600) // carga simulada (patrón de la Guía 12)
+            _estado.update { it.copy(cargando = true, errorGeneral = null) }
 
-            if (usuarios.buscarPorCorreo(actual.correo) != null) {
-                _estado.update {
-                    it.copy(cargando = false, errores = it.errores.copy(correo = ErrorCuenta.CORREO_EN_USO))
+            // POST /api/auth/registro: ms-usuarios guarda la cuenta con la contraseña cifrada
+            auth.registrar(actual.nombre, actual.correo, actual.contrasena)
+                .onSuccess { sesion ->
+                    usuarios.guardarLocal(sesion.usuario)
+                    repoPreferencias.guardar(
+                        Preferencias(userId = sesion.usuario.id, notificaciones = actual.recibirNotificaciones)
+                    )
+                    _estado.update { it.copy(cargando = false, registroExitoso = true) }
                 }
-                return@launch
-            }
-
-            val nuevoId = "u" + System.currentTimeMillis()
-            usuarios.registrar(
-                User(
-                    id = nuevoId,
-                    nombre = actual.nombre.trim(),
-                    correo = actual.correo.trim().lowercase(),
-                    contrasena = actual.contrasena,
-                    rol = Rol.CLIENTE
-                )
-            )
-            repoPreferencias.guardar(
-                Preferencias(userId = nuevoId, notificaciones = actual.recibirNotificaciones)
-            )
-            _estado.update { it.copy(cargando = false, registroExitoso = true) }
+                .onFailure { error ->
+                    val remoto = error.aErrorRemoto()
+                    _estado.update {
+                        if (remoto.codigo == 409) {
+                            it.copy(cargando = false, errores = it.errores.copy(correo = ErrorCuenta.CORREO_EN_USO))
+                        } else {
+                            it.copy(cargando = false, errorGeneral = ErrorCuenta.SIN_SERVIDOR)
+                        }
+                    }
+                }
         }
     }
 }

@@ -1,11 +1,13 @@
 package com.museo.museos.controller;
 
+import com.museo.museos.config.AlmacenImagenes;
 import com.museo.museos.exception.RecursoNoEncontradoException;
 import com.museo.museos.model.Clasificacion;
 import com.museo.museos.model.Museo;
 import com.museo.museos.service.MuseoService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -27,6 +29,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Prueba la capa HTTP (rutas, códigos y JSON) con el servicio simulado. */
+// addFilters = false: estas pruebas revisan el controlador; el filtro JWT se prueba aparte (JwtFiltroTest)
+@AutoConfigureMockMvc(addFilters = false)
 @WebMvcTest(MuseoController.class)
 class MuseoControllerTest {
 
@@ -35,6 +39,9 @@ class MuseoControllerTest {
 
     @MockitoBean
     private MuseoService servicio;
+
+    @MockitoBean
+    private AlmacenImagenes almacen;
 
     private static final String JSON_VALIDO = """
             {"nombre":"Museo Virtual de Prueba","pais":"Chile","ciudad":"Valparaíso",

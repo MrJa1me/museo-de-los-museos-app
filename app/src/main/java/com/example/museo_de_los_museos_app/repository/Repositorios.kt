@@ -19,6 +19,9 @@ object Repositorios {
     /** API externa (Art Institute of Chicago): solo lectura, no pasa por Room. */
     val obrasArte: ObrasArteRepository by lazy { ObrasArteRepositoryRemoto(ClienteHttp.obrasArte) }
 
+    /** Login y registro contra ms-usuarios (JWT). */
+    val auth: AuthRepository by lazy { AuthRepositoryRemoto(ClienteHttp.auth) }
+
     lateinit var baseDatos: AppDatabase
         private set
 

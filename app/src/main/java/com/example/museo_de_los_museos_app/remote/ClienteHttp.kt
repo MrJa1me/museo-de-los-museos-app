@@ -1,6 +1,7 @@
 package com.example.museo_de_los_museos_app.remote
 
 import com.example.museo_de_los_museos_app.BuildConfig
+import com.example.museo_de_los_museos_app.repository.SessionManager
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
@@ -31,14 +32,30 @@ object ClienteHttp {
             .build()
     }
 
-    private fun retrofit(urlBase: String): Retrofit = Retrofit.Builder()
+    /**
+     * Mismo cliente + el token JWT en la cabecera Authorization de cada petición.
+     * Solo se usa con nuestros microservicios: el token nunca se envía a la API externa.
+     */
+    private val clienteConToken: OkHttpClient by lazy {
+        cliente.newBuilder()
+            .addInterceptor { cadena ->
+                val token = SessionManager.token
+                val peticion = if (token == null) cadena.request()
+                else cadena.request().newBuilder().header("Authorization", "Bearer $token").build()
+                cadena.proceed(peticion)
+            }
+            .build()
+    }
+
+    private fun retrofit(urlBase: String, conToken: Boolean = true): Retrofit = Retrofit.Builder()
         .baseUrl(urlBase)
-        .client(cliente)
+        .client(if (conToken) clienteConToken else cliente)
         .addConverterFactory(GsonConverterFactory.create())
         .build()
 
     val museos: MuseosApi by lazy { retrofit(BuildConfig.URL_MS_MUSEOS).create(MuseosApi::class.java) }
     val pedidos: PedidosApi by lazy { retrofit(BuildConfig.URL_MS_PEDIDOS).create(PedidosApi::class.java) }
     val productos: ProductosApi by lazy { retrofit(BuildConfig.URL_MS_PRODUCTOS).create(ProductosApi::class.java) }
-    val obrasArte: ObrasArteApi by lazy { retrofit(BuildConfig.URL_API_OBRAS).create(ObrasArteApi::class.java) }
+    val obrasArte: ObrasArteApi by lazy { retrofit(BuildConfig.URL_API_OBRAS, conToken = false).create(ObrasArteApi::class.java) }
+    val auth: AuthApi by lazy { retrofit(BuildConfig.URL_MS_USUARIOS).create(AuthApi::class.java) }
 }
