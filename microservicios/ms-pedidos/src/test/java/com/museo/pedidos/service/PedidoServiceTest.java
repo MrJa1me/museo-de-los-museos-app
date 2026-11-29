@@ -68,11 +68,18 @@ class PedidoServiceTest {
     }
 
     @Test
+    void crear_usaElUserIdDelToken_noElDelCuerpo() {
+        when(repositorio.existsById("sol_x")).thenReturn(false);
+        when(repositorio.save(any(Pedido.class))).thenAnswer(i -> i.getArgument(0));
+        assertThat(servicio.crear(solicitud("sol_x"), "u04").getUserId()).isEqualTo("u04");
+    }
+
+    @Test
     void crear_recalculaSubtotalYTotalEnElServidor() {
         when(repositorio.existsById("sol_9")).thenReturn(false);
         when(repositorio.save(any(Pedido.class))).thenAnswer(i -> i.getArgument(0));
 
-        Pedido creado = servicio.crear(solicitud("sol_9"));
+        Pedido creado = servicio.crear(solicitud("sol_9"), "u03");
 
         assertThat(creado.getSubtotal()).isEqualTo(2 * 12000 + 8000);
         assertThat(creado.getTotal()).isEqualTo(32000 + 3500);
@@ -83,13 +90,13 @@ class PedidoServiceTest {
     @Test
     void crear_sinId_generaUno() {
         when(repositorio.save(any(Pedido.class))).thenAnswer(i -> i.getArgument(0));
-        assertThat(servicio.crear(solicitud(null)).getId()).startsWith("sol_");
+        assertThat(servicio.crear(solicitud(null), "u03").getId()).startsWith("sol_");
     }
 
     @Test
     void crear_idRepetido_lanzaConflicto() {
         when(repositorio.existsById("sol_101")).thenReturn(true);
-        assertThatThrownBy(() -> servicio.crear(solicitud("sol_101"))).isInstanceOf(ConflictoException.class);
+        assertThatThrownBy(() -> servicio.crear(solicitud("sol_101"), "u03")).isInstanceOf(ConflictoException.class);
     }
 
     @Test

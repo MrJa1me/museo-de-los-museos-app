@@ -15,6 +15,7 @@ import com.example.museo_de_los_museos_app.repository.EstadoConexion
 import com.example.museo_de_los_museos_app.repository.FavoriteRepository
 import com.example.museo_de_los_museos_app.repository.Sesion
 import com.example.museo_de_los_museos_app.repository.AuthRepository
+import com.example.museo_de_los_museos_app.repository.SessionManager
 import com.example.museo_de_los_museos_app.model.Rol
 import com.example.museo_de_los_museos_app.repository.InMemoryMuseumRepository
 import com.example.museo_de_los_museos_app.repository.InMemoryOrderRepository
@@ -75,6 +76,14 @@ class FakeAuthRepository(var sinServidor: Boolean = false) : AuthRepository {
         val nuevo = User("u${cuentas.size + 1}", nombre.trim(), correo.trim().lowercase(), contrasena, Rol.CLIENTE)
         cuentas += nuevo
         return Result.success(Sesion(nuevo.copy(contrasena = ""), "token-de-prueba-${nuevo.id}"))
+    }
+
+    override suspend fun restaurarSesion(): Result<User> {
+        if (sinServidor) return Result.failure(ErrorRemoto(TipoErrorRemoto.SIN_CONEXION))
+        val id = SessionManager.token?.removePrefix("token-de-prueba-")
+        val usuario = cuentas.firstOrNull { it.id == id }
+            ?: return Result.failure(ErrorRemoto(TipoErrorRemoto.RECHAZADO, "Token inválido", 401))
+        return Result.success(usuario.copy(contrasena = ""))
     }
 }
 
