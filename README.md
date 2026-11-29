@@ -34,7 +34,7 @@ App Android (Kotlin + Jetpack Compose) que unifica el catálogo de cursos y prod
 
 ### App móvil
 
-- **Cuentas y sesión**: registro e inicio de sesión con tres roles (Administrador, Investigador y Cliente). La sesión se mantiene al cerrar la app.
+- **Cuentas y sesión**: registro e inicio de sesión con tres roles (Administrador, Investigador y Cliente) contra `ms-usuarios`. La app guarda el token JWT y el usuario en DataStore; al volver a abrir la app valida el token con `GET /api/auth/yo` (con `ms-usuarios` encendido). Si el token expiró o no es válido, hay que iniciar sesión otra vez.
 - **Bienvenida y Dashboard**: panel según el rol con museos, cursos y productos destacados. El Administrador ve y **aprueba fichas pendientes** (se publican en el microservicio).
 - **Mapa de museos**: OpenStreetMap (osmdroid) con los museos que entrega `ms-museos`, filtro por país, ubicación del usuario (permiso en tiempo de ejecución) y botón para **actualizar desde el servidor**.
 - **Fichas de museo (CRUD completo con `ms-museos`)**: el Investigador **crea** y **edita** fichas con validación por campo; el Administrador las **aprueba**; el Investigador o el Administrador las **eliminan** (con diálogo de confirmación).
@@ -62,7 +62,7 @@ Cada uno valida los datos que recibe (`@Valid`), aplica las reglas de negocio en
 | Microservicio  | Sin token                                   | Permisos por rol (si no alcanza → 403)                                                              |
 | -------------- | ------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | `ms-museos`    | GET permitido; escribir → 401               | Crear, editar y subir imagen: Investigador. Aprobar: Administrador. Eliminar: Administrador o Investigador |
-| `ms-pedidos`   | Todo → 401                                  | Avanzar estado: Administrador. Cada Cliente ve y cancela solo sus solicitudes                       |
+| `ms-pedidos`   | Todo → 401                                  | Avanzar estado: Administrador. Cada sesión solo lista, consulta, crea, cambia destino o cancela **sus** solicitudes (el servidor usa el `userId` del token, no el del cuerpo ni de `?userId=`); el Administrador ve y gestiona el historial completo → si no corresponde, **403** |
 | `ms-productos` | GET permitido; escribir → 401               | Revisar y descontar stock: cualquier usuario con sesión. Crear, editar, activar y eliminar: Administrador |
 
 **Imágenes en el backend.** Las imágenes de los museos las publica `ms-museos` (`http://<host>:8081/imagenes/museo_oro.jpg`) y la ficha guarda solo la ruta (`imagenes/museo_oro.jpg`). La app las descarga con Coil, que las deja en caché. Las fotos que elige el Investigador se suben con `multipart/form-data` y quedan en la carpeta `uploads/` del microservicio (JPG, PNG o WEBP, máximo 5 MB).
@@ -73,7 +73,7 @@ Cada uno valida los datos que recibe (`@Valid`), aplica las reglas de negocio en
 | ------- | --------------------- | ------------------------------------------------------------------- | --------------- |
 | POST    | `/api/auth/registro` | Crear una cuenta de Cliente; devuelve el token y el usuario         | 201 / 400 / 409 |
 | POST    | `/api/auth/login`    | Iniciar sesión con correo, contraseña y perfil; devuelve el token   | 200 / 401       |
-| GET     | `/api/auth/yo`       | Datos del usuario dueño del token (`Authorization: Bearer ...`)     | 200 / 401       |
+| GET     | `/api/auth/yo`       | Al abrir la app: comprobar que el token guardado sigue válido          | 200 / 401       |
 
 ## 4. Endpoints utilizados
 
@@ -96,12 +96,12 @@ Las escrituras (y todo `ms-pedidos`) exigen el encabezado `Authorization: Bearer
 
 | Método | Endpoint                     | Uso en la app                                                                             | Respuesta       |
 | ------- | ---------------------------- | ----------------------------------------------------------------------------------------- | --------------- |
-| GET     | `/api/pedidos`             | Sincronizar historial (`?userId=u03` o `?estado=PENDIENTE` para filtrar)              | 200 + lista     |
-| GET     | `/api/pedidos/{id}`        | Obtener una solicitud con sus ítems                                                      | 200 / 404       |
-| POST    | `/api/pedidos`             | Confirmar el carrito (el servidor recalcula subtotal y total)                             | 201 / 400 / 409 |
-| PUT     | `/api/pedidos/{id}`        | Cambiar destino/modalidad de una solicitud pendiente (disponible en la API, sin pantalla) | 200 / 409       |
-| PATCH   | `/api/pedidos/{id}/estado` | Administrador avanza el estado (solo un paso a la vez)                                    | 200 / 409       |
-| DELETE  | `/api/pedidos/{id}`        | Cancelar una solicitud (no se permite si ya fue enviada)                                  | 204 / 409       |
+| GET     | `/api/pedidos`             | Sincronizar historial. Administrador: `?userId=` o `?estado=`. Resto: solo pedidos del token (se ignora `?userId=`) | 200 + lista     |
+| GET     | `/api/pedidos/{id}`        | Ver una solicitud con sus ítems (dueño del pedido o Administrador)                      | 200 / 403 / 404 |
+| POST    | `/api/pedidos`             | Confirmar el carrito; el servidor asigna el `userId` del token y recalcula totales        | 201 / 400 / 409 |
+| PUT     | `/api/pedidos/{id}`        | Cambiar destino/modalidad si está pendiente (dueño o Administrador; sin pantalla en la app) | 200 / 403 / 409 |
+| PATCH   | `/api/pedidos/{id}/estado` | Administrador avanza el estado (solo un paso a la vez)                                    | 200 / 403 / 409 |
+| DELETE  | `/api/pedidos/{id}`        | Cancelar si aún no fue enviada (dueño o Administrador)                                    | 204 / 403 / 409 |
 
 La documentación interactiva de cada microservicio está en **Swagger UI**: `http://localhost:8081/swagger-ui.html`, `http://localhost:8082/swagger-ui.html` y `http://localhost:8083/swagger-ui.html` y `http://localhost:8084/swagger-ui.html`.
 
@@ -247,12 +247,12 @@ El reporte queda en `app/build/reports/jacoco/coberturaLogica/html/index.html`.
 | ViewModels                     | `DetalleMuseo`, `Mapa`, `EscanerQr`, `Login`, `Registro`, `Perfil`, `Catalogo`, `Favoritos`, `ObrasArte`, `Historial`, `Carrito`, `Dashboard`, `Notificaciones`, `DetalleProducto`, `FormularioProducto`, `Bienvenida` | *Fakes* en memoria (`fakes/Fakes.kt`), por ejemplo `MuseosConFallo` y `ProductosConFallo`, que simulan un servidor caído o que rechaza |
 | Reglas de negocio              | `CalculadoraEnvioTest`, `LectorQrTest`, `Validadores*Test`, `IdsProductoTest`, `DisponibilidadStockTest`, ...                                                                                                                                | Nada: son funciones puras                                                                                                                       |
 
-### Microservicios: 80 pruebas (JUnit 5 + Mockito + MockMvc)
+### Microservicios: 81 pruebas (JUnit 5 + Mockito + MockMvc)
 
 ```bash
 cd microservicios/ms-usuarios && ./mvnw test   # 2 pruebas
 cd microservicios/ms-museos && ./mvnw test     # 25 pruebas (incluye JwtFiltroTest)
-cd microservicios/ms-pedidos && ./mvnw test    # 24 pruebas
+cd microservicios/ms-pedidos && ./mvnw test    # 25 pruebas
 cd microservicios/ms-productos && ./mvnw test  # 29 pruebas
 ```
 

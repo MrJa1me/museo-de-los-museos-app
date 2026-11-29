@@ -36,9 +36,9 @@ public class PedidoService {
                 .orElseThrow(() -> new RecursoNoEncontradoException("No existe el pedido " + id));
     }
 
-    /** El servidor recalcula subtotal y total: no confía en los montos que manda el cliente. */
+    /** El servidor recalcula subtotal y total, y asigna el userId del token (no el del cuerpo). */
     @Transactional
-    public Pedido crear(PedidoRequest datos) {
+    public Pedido crear(PedidoRequest datos, String userIdAutenticado) {
         long ahora = System.currentTimeMillis();
         String id = (datos.id() == null || datos.id().isBlank()) ? "sol_" + ahora : datos.id();
         if (repositorio.existsById(id)) {
@@ -46,7 +46,7 @@ public class PedidoService {
         }
         Pedido pedido = new Pedido();
         pedido.setId(id);
-        pedido.setUserId(datos.userId());
+        pedido.setUserId(userIdAutenticado);
         pedido.reemplazarItems(datos.items().stream().map(PedidoService::aItem).toList());
         int subtotal = calcularSubtotal(datos.items());
         pedido.setSubtotal(subtotal);

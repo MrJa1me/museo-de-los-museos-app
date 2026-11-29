@@ -62,13 +62,15 @@ class PedidoControllerTest {
     @Test
     void obtener_devuelve200() throws Exception {
         when(servicio.obtener("sol_101")).thenReturn(pedido("sol_101", EstadoPedido.PENDIENTE));
-        mvc.perform(get("/api/pedidos/sol_101")).andExpect(status().isOk());
+        mvc.perform(get("/api/pedidos/sol_101").requestAttr("rol", "CLIENTE").requestAttr("userId", "u03"))
+                .andExpect(status().isOk());
     }
 
     @Test
     void crear_valido_devuelve201() throws Exception {
-        when(servicio.crear(any())).thenReturn(pedido("sol_9", EstadoPedido.PENDIENTE));
-        mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO))
+        when(servicio.crear(any(), eq("u03"))).thenReturn(pedido("sol_9", EstadoPedido.PENDIENTE));
+        mvc.perform(post("/api/pedidos").contentType(MediaType.APPLICATION_JSON).content(JSON_VALIDO)
+                        .requestAttr("userId", "u03"))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.id").value("sol_9"));
     }
@@ -84,8 +86,10 @@ class PedidoControllerTest {
     @Test
     void actualizarDestino_devuelve200() throws Exception {
         when(servicio.actualizarDestino(eq("sol_9"), any())).thenReturn(pedido("sol_9", EstadoPedido.PENDIENTE));
+        when(servicio.obtener("sol_9")).thenReturn(pedido("sol_9", EstadoPedido.PENDIENTE));
         mvc.perform(put("/api/pedidos/sol_9").contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"destino\":\"Antofagasta\",\"modalidad\":\"Express\"}"))
+                        .content("{\"destino\":\"Antofagasta\",\"modalidad\":\"Express\"}")
+                        .requestAttr("rol", "CLIENTE").requestAttr("userId", "u03"))
                 .andExpect(status().isOk());
     }
 
@@ -106,11 +110,14 @@ class PedidoControllerTest {
 
     @Test
     void eliminar_devuelve204() throws Exception {
-        mvc.perform(delete("/api/pedidos/sol_9").requestAttr("rol", "ADMINISTRADOR")).andExpect(status().isNoContent());
+        when(servicio.obtener("sol_9")).thenReturn(pedido("sol_9", EstadoPedido.PENDIENTE));
+        mvc.perform(delete("/api/pedidos/sol_9").requestAttr("rol", "CLIENTE").requestAttr("userId", "u03"))
+                .andExpect(status().isNoContent());
     }
 
     @Test
     void eliminar_enviado_devuelve409() throws Exception {
+        when(servicio.obtener("sol_8")).thenReturn(pedido("sol_8", EstadoPedido.PENDIENTE));
         doThrow(new ConflictoException("No se puede cancelar")).when(servicio).eliminar("sol_8");
         mvc.perform(delete("/api/pedidos/sol_8").requestAttr("rol", "ADMINISTRADOR")).andExpect(status().isConflict());
     }

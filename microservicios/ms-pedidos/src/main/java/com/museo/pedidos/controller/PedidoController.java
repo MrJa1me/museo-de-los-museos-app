@@ -52,19 +52,24 @@ public class PedidoController {
 
     @GetMapping("/{id}")
     @Operation(summary = "Obtiene un pedido con sus ítems")
-    public Pedido obtener(@PathVariable String id) {
-        return servicio.obtener(id);
+    public Pedido obtener(@PathVariable String id, HttpServletRequest peticion) {
+        Pedido pedido = servicio.obtener(id);
+        exigirDueñoOAdmin(peticion, pedido);
+        return pedido;
     }
 
     @PostMapping
     @Operation(summary = "Crea una solicitud de compra (queda PENDIENTE)")
-    public ResponseEntity<Pedido> crear(@Valid @RequestBody PedidoRequest datos) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(datos));
+    public ResponseEntity<Pedido> crear(@Valid @RequestBody PedidoRequest datos, HttpServletRequest peticion) {
+        String userId = (String) peticion.getAttribute("userId");
+        return ResponseEntity.status(HttpStatus.CREATED).body(servicio.crear(datos, userId));
     }
 
     @PutMapping("/{id}")
     @Operation(summary = "Cambia destino y modalidad de un pedido pendiente")
-    public Pedido actualizarDestino(@PathVariable String id, @Valid @RequestBody ActualizarDestinoRequest datos) {
+    public Pedido actualizarDestino(@PathVariable String id, @Valid @RequestBody ActualizarDestinoRequest datos,
+                                    HttpServletRequest peticion) {
+        exigirDueñoOAdmin(peticion, servicio.obtener(id));
         return servicio.actualizarDestino(id, datos);
     }
 
@@ -77,13 +82,7 @@ public class PedidoController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Cancela (elimina) un pedido que aún no fue enviado")
     public ResponseEntity<Void> eliminar(@PathVariable String id, HttpServletRequest peticion) {
-        // Solo el dueño de la solicitud o el Administrador pueden cancelarla
-        if (!esAdministrador(peticion)) {
-            Pedido pedido = servicio.obtener(id);
-            if (!pedido.getUserId().equals(peticion.getAttribute("userId"))) {
-                throw new AccesoDenegadoException("Solo puedes cancelar tus propias solicitudes");
-            }
-        }
+        exigirDueñoOAdmin(peticion, servicio.obtener(id));
         servicio.eliminar(id);
         return ResponseEntity.noContent().build();
     }
@@ -91,5 +90,13 @@ public class PedidoController {
     /** El filtro JWT dejó el rol del token en la petición. */
     private static boolean esAdministrador(HttpServletRequest peticion) {
         return "ADMINISTRADOR".equals(peticion.getAttribute("rol"));
+    }
+
+    private static void exigirDueñoOAdmin(HttpServletRequest peticion, Pedido pedido) {
+        if (esAdministrador(peticion)) return;
+        Object userIdToken = peticion.getAttribute("userId");
+        if (userIdToken == null || !pedido.getUserId().equals(userIdToken)) {
+            throw new AccesoDenegadoException("No tienes acceso a esta solicitud");
+        }
     }
 }

@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.example.museo_de_los_museos_app.model.Rol
 import com.example.museo_de_los_museos_app.model.User
+import com.example.museo_de_los_museos_app.repository.usuarios
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -42,14 +43,24 @@ object SessionManager {
         contexto = context.applicationContext
     }
 
-    /** Recupera la sesión guardada (si existe) buscando el usuario por su id. */
+    /** Recupera la sesión: valida el token con ms-usuarios; si expiró o es inválido, cierra sesión. */
     fun restaurar() {
         val ctx = contexto ?: return
         alcance.launch {
             val preferencias = ctx.dataStore.data.first()
             val id = preferencias[claveSesion] ?: return@launch
-            token = preferencias[claveToken]
-            _usuarioActual.value = Repositorios.usuarios.obtenerTodos().firstOrNull { it.id == id }
+            val tokenGuardado = preferencias[claveToken]
+            if (tokenGuardado.isNullOrBlank()) {
+                cerrarSesion()
+                return@launch
+            }
+            token = tokenGuardado
+            Repositorios.auth.restaurarSesion()
+                .onSuccess { usuario ->
+                    Repositorios.usuarios.guardarLocal(usuario)
+                    _usuarioActual.value = usuario
+                }
+                .onFailure { cerrarSesion() }
         }
     }
 
