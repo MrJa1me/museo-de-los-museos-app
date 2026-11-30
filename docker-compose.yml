@@ -1,0 +1,32 @@
+# MySQL para los microservicios (perfil Spring `mysql`).
+# Puerto publicado 3307 por defecto para no chocar con otro MySQL en 3306.
+# Ajusta MYSQL_PUBLISH_PORT en `.env` (copia desde `docker/.env.example`).
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: museo-de-los-museos-mysql
+    restart: unless-stopped
+    ports:
+      - "${MYSQL_PUBLISH_PORT:-3307}:3306"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-museo}
+    volumes:
+      - museo_mysql_data:/var/lib/mysql
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "mysqladmin",
+          "ping",
+          "-h",
+          "127.0.0.1",
+          "-uroot",
+          "-p${MYSQL_ROOT_PASSWORD:-museo}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+      start_period: 40s
+
+volumes:
+  museo_mysql_data:
