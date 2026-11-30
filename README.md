@@ -50,7 +50,7 @@ App Android (Kotlin + Jetpack Compose) que unifica el catálogo de cursos y prod
 
 | Microservicio    | Puerto | Base de datos                                                      | Qué gestiona                                           |
 | ---------------- | ------ | ------------------------------------------------------------------ | ------------------------------------------------------- |
-| `ms-usuarios`  | 8084   | H2 en archivo `data/usuarios` (o MySQL con el perfil `mysql`)  | Registro, login con BCrypt y emisión del token JWT     |
+| `ms-usuarios`  | 8084   | H2 en archivo `data/usuarios` (o MySQL con el perfil `mysql`; ver [5.1.2](#512-mysql-con-docker))  | Registro, login con BCrypt y emisión del token JWT     |
 | `ms-museos`    | 8081   | H2 en archivo `data/museos` (o MySQL con el perfil `mysql`)    | Fichas de museos virtuales y su aprobación             |
 | `ms-pedidos`   | 8082   | H2 en archivo `data/pedidos` (o MySQL con el perfil `mysql`)   | Solicitudes de compra, sus ítems y el flujo de estados |
 | `ms-productos` | 8083   | H2 en archivo `data/productos` (o MySQL con el perfil `mysql`) | Catálogo de cursos y productos, activación y stock    |
@@ -137,6 +137,10 @@ Es pública y no necesita clave. Sus datos **no se guardan** en Room ni en los m
 
 ### 5.1 Levantar los microservicios
 
+Por defecto cada microservicio usa **H2 en archivo** (`./mvnw spring-boot:run` sin perfil). Si prefieres **MySQL**, usa el perfil `mysql` (con Docker en [5.1.2](#512-mysql-con-docker) o con XAMPP/Laragon en [5.1.3](#513-mysql-con-xampp-laragon-u-otro-mysql-en-3306)).
+
+#### 5.1.1 Microservicios con H2 (por defecto)
+
 En cuatro terminales, desde la raíz del repositorio:
 
 ```bash
@@ -162,8 +166,84 @@ cd microservicios/ms-productos
 Revisa que respondan (`/api/pedidos` responde 401 sin token, lo que confirma que está encendido): `http://localhost:8081/api/museos`, `http://localhost:8082/api/pedidos` `http://localhost:8083/api/productos` y `http://localhost:8084/swagger-ui.html`.
 También se pueden abrir como proyectos Maven en IntelliJ y ejecutar `MsUsuariosApplication` / `MsMuseosApplication` / `MsPedidosApplication` / `MsProductosApplication`.
 
-**Con MySQL** (XAMPP, Laragon, etc.) en vez de H2: inicia MySQL y ejecuta
-`./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`. Las bases `museo_usuarios`, `museo_museos`, `museo_pedidos` y `museo_productos` se crean solas (usuario `root` sin contraseña; se cambia en `application-mysql.properties`).
+#### 5.1.2 MySQL con Docker
+
+El repositorio incluye `docker-compose.yml` con **MySQL 8.4**. El contenedor publica el puerto **3307** en el PC por defecto, para no chocar con otro MySQL que ya use **3306** (típico en XAMPP u otros proyectos).
+
+**Primera vez**
+
+1. Desde la **raíz del repositorio**, copia la plantilla de variables (opcional; los valores por defecto del compose ya usan `3307` y contraseña `museo`):
+
+   ```bash
+   cp docker/.env.example .env
+   ```
+
+   En Windows (PowerShell), si prefieres crear `.env` a mano: `MYSQL_PUBLISH_PORT=3307` y `MYSQL_ROOT_PASSWORD=museo`.
+
+2. Levanta MySQL y espera a que quede listo:
+
+   ```bash
+   docker compose up -d
+   docker compose ps          # debe verse healthy en unos segundos
+   ```
+
+3. En **cada terminal** donde vayas a arrancar un microservicio, define el puerto y la contraseña que usa Spring (deben coincidir con `.env` / `docker-compose.yml`). En **PowerShell**:
+
+   ```powershell
+   $env:MYSQL_PORT = "3307"
+   $env:MYSQL_PASSWORD = "museo"
+   ```
+
+   En **bash**:
+
+   ```bash
+   export MYSQL_PORT=3307
+   export MYSQL_PASSWORD=museo
+   ```
+
+4. Arranca los cuatro microservicios con el perfil `mysql` (mismas rutas que en 5.1.1):
+
+   ```bash
+   cd microservicios/ms-usuarios
+   ./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql
+   ```
+
+   En **Windows (PowerShell)** el `-D...` hay que ir **entre comillas**, si no Maven interpreta `.run.profiles=mysql` como fase y falla:
+
+   ```powershell
+   cd microservicios\ms-usuarios
+   $env:MYSQL_PORT = "3307"
+   $env:MYSQL_PASSWORD = "museo"
+   .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"
+   ```
+
+   Alternativa sin `-D`: `$env:SPRING_PROFILES_ACTIVE = "mysql"` y luego `.\mvnw.cmd spring-boot:run`.
+
+   Repite en `ms-museos`, `ms-pedidos` y `ms-productos`.
+
+   La primera vez, cada servicio crea su base (`museo_usuarios`, `museo_museos`, `museo_pedidos`, `museo_productos`) y carga los **datos iniciales** igual que con H2. No hace falta crear tablas a mano.
+
+5. **IntelliJ / Android Studio:** en la configuración de ejecución de cada `*Application`, perfil activo `mysql` y variables de entorno `MYSQL_PORT=3307` y `MYSQL_PASSWORD=museo`.
+
+**Los días siguientes**
+
+1. `docker compose start` (o `docker compose up -d` si paraste el contenedor con `docker compose down` sin `-v`).
+2. Vuelve a exportar `MYSQL_PORT` y `MYSQL_PASSWORD` en las terminales (en PowerShell se pierden al cerrar la ventana).
+3. Perfil `mysql` en cada microservicio (`./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql`; en PowerShell: `"-Dspring-boot.run.profiles=mysql"` o `SPRING_PROFILES_ACTIVE=mysql`).
+
+Los datos de MySQL persisten en el volumen Docker `museo_mysql_data`. Para borrarlos y empezar de cero: `docker compose down -v` (elimina el volumen) y luego `docker compose up -d`.
+
+**Si el puerto 3307 también está ocupado:** cambia `MYSQL_PUBLISH_PORT` en `.env` (por ejemplo `3308`) y usa el mismo valor en `MYSQL_PORT` al arrancar los microservicios.
+
+**Si tienes el 3306 libre** y quieres MySQL del contenedor ahí: en `.env` pon `MYSQL_PUBLISH_PORT=3306` y `MYSQL_PORT=3306` al ejecutar Maven.
+
+La app Android **no cambia**: sigue hablando con los mismos puertos HTTP (8081–8084).
+
+#### 5.1.3 MySQL con XAMPP, Laragon u otro MySQL en 3306
+
+1. Inicia MySQL en el PC (puerto **3306**).
+2. Ejecuta cada microservicio con `-Dspring-boot.run.profiles=mysql` **sin** definir `MYSQL_PORT` ni `MYSQL_PASSWORD` (por defecto: `localhost:3306`, usuario `root`, contraseña vacía).
+3. Si tu `root` tiene contraseña, exporta `MYSQL_PASSWORD` o edita `application-mysql.properties` del microservicio.
 
 ### 5.2 Ejecutar la app
 
@@ -171,15 +251,63 @@ También se pueden abrir como proyectos Maven en IntelliJ y ejecutar `MsUsuarios
 2. Abrir la carpeta raíz en Android Studio y esperar la sincronización de Gradle.
 3. Ejecutar el módulo `app` en el emulador.
 
-El emulador llega al PC por la IP especial **`10.0.2.2`**, que es la que viene configurada.
+El emulador llega al PC por la IP especial **`10.0.2.2`**, que es la que viene configurada (no agregues `msHost` en `gradle.properties`, o usa `msHost=10.0.2.2`).
 
 > En Android 17 (API 37) la app pide al abrir el permiso **«Dispositivos cercanos»**. Acéptalo: sin él, Android bloquea el acceso a los microservicios y la app muestra «Sin conexión».
-**En un teléfono físico** (en la misma red Wi-Fi que el PC):
 
-1. Busca la IP del PC (`ipconfig` en Windows), por ejemplo `192.168.1.20`.
-2. En `gradle.properties` agrega `msHost=192.168.1.20`.
-3. En `app/src/main/res/xml/network_security_config.xml` agrega `<domain includeSubdomains="false">192.168.1.20</domain>`.
-4. Vuelve a ejecutar la app.
+#### 5.2.1 Teléfono físico por Wi‑Fi (misma red que el PC)
+
+El cable USB sirve solo para instalar la app; el tráfico HTTP va por **Wi‑Fi**.
+
+1. IP del PC: `ipconfig` (ejemplo `192.168.1.20`).
+2. En `gradle.properties`: `msHost=192.168.1.20` (quita o cambia esta línea si vuelves al emulador).
+3. En `app/src/main/res/xml/network_security_config.xml` agrega `<domain includeSubdomains="false">192.168.1.20</domain>` (tu IP).
+4. Microservicios encendidos en el PC (MySQL/H2 da igual para la app: solo importan los puertos 8081–8084).
+5. **Sync** y **Run** para reinstalar la app.
+
+#### 5.2.2 Teléfono físico por USB (`adb reverse`)
+
+Útil si no compartes Wi‑Fi con el PC o quieres evitar firewall y la IP local. **ADB** hace que, en el teléfono, `127.0.0.1:8081` apunte al mismo puerto en tu PC.
+
+| Dónde | Qué hace |
+| ----- | -------- |
+| Cable USB | Instalar / depurar (ADB) |
+| `adb reverse` | Túnel: teléfono `localhost:8081` → PC `localhost:8081` (y 8082–8084) |
+| `msHost=127.0.0.1` | La app llama al “localhost” del **teléfono**, que ADB redirige al PC |
+
+**Una vez (configuración del proyecto)**
+
+1. En `gradle.properties` pon `msHost=127.0.0.1` (solo mientras desarrollas con este método; para emulador quita la línea o usa `10.0.2.2`).
+2. `network_security_config.xml` ya permite `127.0.0.1` y `localhost`: **no hace falta tocarlo**.
+3. Compila e instala la app (`Run` en Android Studio).
+
+**Cada vez que pruebes en el teléfono**
+
+1. Depuración USB activada; cable conectado; el PC reconoce el dispositivo (`adb devices`).
+2. Microservicios (y MySQL si usas perfil `mysql`) en el PC.
+3. Redirige puertos (PowerShell, desde la raíz del repo):
+
+   ```powershell
+   .\docker\adb-reverse.ps1
+   ```
+
+   O a mano:
+
+   ```powershell
+   adb reverse tcp:8081 tcp:8081
+   adb reverse tcp:8082 tcp:8082
+   adb reverse tcp:8083 tcp:8083
+   adb reverse tcp:8084 tcp:8084
+   adb reverse --list
+   ```
+
+4. Abre la app en el teléfono.
+
+**Tienes que repetir el paso 3** si desconectas el cable, reinicias el teléfono o ejecutas `adb kill-server`.
+
+**Probar sin la app:** en el navegador del teléfono abre `http://127.0.0.1:8081/api/museos` (con los MS encendidos). Si no carga, el túnel no está activo.
+
+**No afecta a MySQL:** el teléfono nunca habla con el puerto 3307; los microservicios en el PC son los que usan la base de datos.
 
 ### 5.3 Usuarios de prueba (ficticios)
 
