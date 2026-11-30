@@ -291,7 +291,13 @@ El cable USB sirve solo para instalar la app; el tráfico HTTP va por **Wi‑Fi*
    .\docker\adb-reverse.ps1
    ```
 
-   O a mano:
+   El script busca `adb.exe` en `%LOCALAPPDATA%\Android\Sdk\platform-tools\`. Si PowerShell dice que no reconoce `adb`, agrega esa carpeta al PATH de la sesión o define la ruta:
+
+   ```powershell
+   $env:PATH += ";$env:LOCALAPPDATA\Android\Sdk\platform-tools"
+   ```
+
+   O a mano (con la ruta completa si hace falta):
 
    ```powershell
    adb reverse tcp:8081 tcp:8081
