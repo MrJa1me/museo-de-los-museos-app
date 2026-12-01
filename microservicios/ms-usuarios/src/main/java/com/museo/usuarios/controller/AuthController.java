@@ -9,6 +9,7 @@ import com.museo.usuarios.seguridad.JwtServicio;
 import com.museo.usuarios.service.UsuarioService;
 import io.jsonwebtoken.JwtException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -34,12 +35,14 @@ public class AuthController {
     }
 
     @PostMapping("/registro")
+    @SecurityRequirements
     @Operation(summary = "Crea una cuenta de Cliente y devuelve su token")
     public ResponseEntity<AuthResponse> registrar(@Valid @RequestBody RegistroRequest datos) {
         return ResponseEntity.status(HttpStatus.CREATED).body(servicio.registrar(datos));
     }
 
     @PostMapping("/login")
+    @SecurityRequirements
     @Operation(summary = "Inicia sesión y devuelve el token JWT (401 si las credenciales no coinciden)")
     public AuthResponse login(@Valid @RequestBody LoginRequest datos) {
         return servicio.login(datos);

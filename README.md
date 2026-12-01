@@ -105,6 +105,8 @@ Las escrituras (y todo `ms-pedidos`) exigen el encabezado `Authorization: Bearer
 
 La documentación interactiva de cada microservicio está en **Swagger UI**: `http://localhost:8081/swagger-ui.html`, `http://localhost:8082/swagger-ui.html` y `http://localhost:8083/swagger-ui.html` y `http://localhost:8084/swagger-ui.html`.
 
+**Probar con JWT en Swagger:** cada UI tiene el botón **Authorize** (candado). Obtén un token en **ms-usuarios** (`POST /api/auth/login` en el puerto 8084), copia el valor del campo `token` de la respuesta y pégalo en Authorize (sin escribir `Bearer `). Repite Authorize en cada puerto donde quieras llamar APIs protegidas (p. ej. `GET /api/pedidos` en 8082). El token es el mismo en los cuatro microservicios.
+
 ### Microservicio `ms-productos` (`http://<host>:8083`)
 
 | Método | Endpoint                           | Uso en la app                                                                                                 | Respuesta       |
