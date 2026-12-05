@@ -19,7 +19,7 @@ App Android (Kotlin + Jetpack Compose) que unifica el catálogo de cursos y prod
 
 ## 1. Nombre del proyecto
 
-**Museo de los Museos**: app móvil + microservicios `ms-usuarios`, `ms-museos`, `ms-pedidos` y `ms-productos`.
+**Museo de los Museos**: app móvil + carpeta `backend/` (`ms-usuarios`, `ms-museos`, `ms-pedidos`, `ms-productos`).
 
 ## 2. Integrantes
 
@@ -146,22 +146,22 @@ Por defecto cada microservicio usa **H2 en archivo** (`./mvnw spring-boot:run` s
 En cuatro terminales, desde la raíz del repositorio:
 
 ```bash
-cd microservicios/ms-usuarios
+cd backend/ms-usuarios
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 ```
 
 ```bash
-cd microservicios/ms-museos
+cd backend/ms-museos
 ./mvnw spring-boot:run          # Windows: mvnw.cmd spring-boot:run
 ```
 
 ```bash
-cd microservicios/ms-pedidos
+cd backend/ms-pedidos
 ./mvnw spring-boot:run
 ```
 
 ```bash
-cd microservicios/ms-productos
+cd backend/ms-productos
 ./mvnw spring-boot:run
 ```
 
@@ -206,14 +206,14 @@ El repositorio incluye `docker-compose.yml` con **MySQL 8.4**. El contenedor pub
 4. Arranca los cuatro microservicios con el perfil `mysql` (mismas rutas que en 5.1.1):
 
    ```bash
-   cd microservicios/ms-usuarios
+   cd backend/ms-usuarios
    ./mvnw spring-boot:run -Dspring-boot.run.profiles=mysql
    ```
 
    En **Windows (PowerShell)** el `-D...` hay que ir **entre comillas**, si no Maven interpreta `.run.profiles=mysql` como fase y falla:
 
    ```powershell
-   cd microservicios\ms-usuarios
+   cd backend\ms-usuarios
    $env:MYSQL_PORT = "3307"
    $env:MYSQL_PASSWORD = "museo"
    .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=mysql"
@@ -386,10 +386,10 @@ El reporte queda en `app/build/reports/jacoco/coberturaLogica/html/index.html`.
 ### Microservicios: 81 pruebas (JUnit 5 + Mockito + MockMvc)
 
 ```bash
-cd microservicios/ms-usuarios && ./mvnw test   # 2 pruebas
-cd microservicios/ms-museos && ./mvnw test     # 25 pruebas (incluye JwtFiltroTest)
-cd microservicios/ms-pedidos && ./mvnw test    # 25 pruebas
-cd microservicios/ms-productos && ./mvnw test  # 29 pruebas
+cd backend/ms-usuarios && ./mvnw test   # 2 pruebas
+cd backend/ms-museos && ./mvnw test     # 25 pruebas (incluye JwtFiltroTest)
+cd backend/ms-pedidos && ./mvnw test    # 25 pruebas
+cd backend/ms-productos && ./mvnw test  # 29 pruebas
 ```
 
 - `*ServiceTest`: reglas de negocio con el repositorio JPA simulado por Mockito.
@@ -420,6 +420,16 @@ app/src/main/java/com/example/museo_de_los_museos_app/
 ├── viewmodel/    un paquete por pantalla (ViewModel + UiState)
 ├── navigation/   rutas y NavHost
 └── ui/           pantallas Compose, componentes, tema y utilidades
+```
+
+### Backend (`backend/`)
+
+```
+backend/
+├── ms-usuarios/   puerto 8084 · auth y JWT
+├── ms-museos/     puerto 8081 · fichas e imágenes
+├── ms-pedidos/    puerto 8082 · solicitudes de compra
+└── ms-productos/  puerto 8083 · catálogo y stock
 ```
 
 ### Microservicios (capas)
